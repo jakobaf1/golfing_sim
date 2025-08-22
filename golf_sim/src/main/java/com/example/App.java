@@ -30,10 +30,12 @@ public class App extends Application {
     private static Scene scene;
     private static int width = 1280;
     private static int height = 960;
+    private static Controller controller;
+    private static GolfBall ball;
+
 
     private static double lengthOfGolfCourse = 10.0; // in meters
     private static double meterToPixelScale = width/lengthOfGolfCourse;
-    private static double g = -9.82*meterToPixelScale;
 
     public static void main(String[] args) {
         launch();
@@ -45,14 +47,23 @@ public class App extends Application {
         Group root = new Group();
         scene = new Scene(root, width, height, Color.LIGHTSKYBLUE);
 
+        loadGUI(root);
+
+        stage.setScene(scene);
+        stage.setTitle("Golfing_sim");
+        stage.show();
+
+    }
+
+    private void loadGUI(Group root) {
         int distFromEdge = 5;
         int textWidth = 100;
         int textHeight = 25;
         int fontSize = 20;
+        int grassHeight = 200;
 
         // grass
         Rectangle grass = new Rectangle();
-        int grassHeight = 200;
         grass.setX(0);
         grass.setY(height - grassHeight);
         grass.setWidth(width);
@@ -60,7 +71,15 @@ public class App extends Application {
         grass.setFill(Color.GREEN);
 
         // ball
-        GolfBall ball = new GolfBall(height, grassHeight, width, meterToPixelScale);
+        ball = new GolfBall(grassHeight/meterToPixelScale);
+        Circle ballVisual = new Circle(width/20.0, height - (grassHeight + ball.r*meterToPixelScale), ball.r*meterToPixelScale);
+        ball.x = (width/20.0)/meterToPixelScale;
+        ball.y = grassHeight/meterToPixelScale + ball.r;
+        ballVisual.setFill(Color.WHITE);
+        ballVisual.setStroke(Color.BLACK);
+
+        // controller
+        controller = new Controller(ball, meterToPixelScale);
 
         // ball stats
         Label currentAngle = new Label("Angle: 0");
@@ -87,21 +106,8 @@ public class App extends Application {
         angle.setLayoutY(distFromEdge);
         angle.setMinWidth(textWidth);
         angle.setMinHeight(fontSize);
-        // setupEnterHandler(angle, val -> ball.initialAngle = val, currentAngle, "Angle: ");
-        angle.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ENTER) {
-                try {
-                    double value = Double.parseDouble(angle.getText());
-                    ball.initialAngle = value;
-                    currentAngle.setText("Angle: "+ value);
-                    angle.setText("");
-                    // TODO: Add visual angle component
-                    // TODO: Add path for ball (visually)
-                } catch (NumberFormatException e) {
-                    System.out.println("Invalid input in " + angle.getId());
-                }
-            }
-        });
+
+        angle.setOnKeyPressed(event -> {if (event.getCode() == KeyCode.ENTER) controller.angleInput(angle, currentAngle);});
 
         // initial velocity
         Label velocityLabel = new Label("Velocity:");
@@ -115,19 +121,8 @@ public class App extends Application {
         velocity.setLayoutY(2*distFromEdge + textHeight);
         velocity.setMinWidth(textWidth);
         velocity.setMinHeight(fontSize);
-        // setupEnterHandler(velocity, val -> ball.initialVelocity = val, currentVelocity, "Velocity: ");
-        velocity.setOnKeyPressed(event -> {
-            if (event.getCode() == KeyCode.ENTER) {
-                try {
-                    double value = Double.parseDouble(velocity.getText());
-                    ball.initialVelocity = value*meterToPixelScale;
-                    currentVelocity.setText("Velocity: "+ value);
-                    velocity.setText("");
-                } catch (NumberFormatException e) {
-                    System.out.println("Invalid input in " + velocity.getId());
-                }
-            }
-        });
+
+        velocity.setOnKeyPressed(event -> { if (event.getCode() == KeyCode.ENTER) controller.velocityInput(velocity, currentVelocity);});
 
         // "Shoot" button
         Button shoot = new Button();
@@ -136,46 +131,11 @@ public class App extends Application {
         shoot.setLayoutX(width - (buttonWidth + distFromEdge));
         shoot.setLayoutY(distFromEdge);
         shoot.setMinSize(buttonWidth, textHeight);
-        shoot.setOnAction(event -> {
-            // Add a timeline so animation can happen
-            int fps = 60;
-            double deltaTime = 1.0/fps;
-            ball.velocityY = ball.initialVelocity*Math.sin(ball.initialAngle/180*Math.PI);
-            ball.velocityX = ball.initialVelocity*Math.cos(ball.initialAngle/180*Math.PI);
-            System.out.println("iniVelocity in m: " + ball.initialVelocity/meterToPixelScale + ", iniVelocity in pix: " + ball.initialVelocity + ", Initial velocityX: " + ball.velocityX + ", " + "Initial velocityY: " + ball.velocityY);
-
-            Timeline timeline = new Timeline(new KeyFrame(Duration.seconds(deltaTime), e -> {
-                double t = deltaTime;
-
-                // y movement: y = 1/2*g*t^2 + v0*t + y0
-                ball.y -= 0.5*g*t*t + ball.velocityY*t;
-                // System.out.println("ball.y: " + ball.y);
-                ball.velocityY += g*t;
-                // System.out.println("ball.x: " + ball.x);
-                // x movement: x = v0*t
-                ball.x += ball.velocityX*t;
-
-                if (ball.y > height - (grassHeight + ball.radius)) {
-                    ball.y = height - (grassHeight + ball.radius);
-                    ball.setCenterY(ball.y);
-                    ball.setCenterX(ball.x);
-                } else {
-                    ball.setCenterY(ball.y);
-                    ball.setCenterX(ball.x);
-                }
-                
-                // TODO: Add bounce
-
-                // TODO: Add friction
-
-            }));
-            timeline.setCycleCount(Animation.INDEFINITE);
-            timeline.play();
-        });
+        shoot.setOnAction(event -> { controller.ballMovement(height, width, grassHeight, ballVisual); });
 
         // add elements
         root.getChildren().add(grass);
-        root.getChildren().add(ball);
+        root.getChildren().add(ballVisual);
         root.getChildren().add(angleLabel);
         root.getChildren().add(angle);
         root.getChildren().add(velocityLabel);
@@ -183,31 +143,6 @@ public class App extends Application {
         root.getChildren().add(shoot);
         root.getChildren().add(currentAngle);
         root.getChildren().add(currentVelocity);
-
-        stage.setScene(scene);
-        stage.setTitle("Golfing_sim");
-        stage.show();
-
     }
-
-    private void setupEnterHandler(TextField field, Consumer<Double> assignValue, Label label, String text) {
-    field.setOnKeyPressed(event -> {
-        if (event.getCode() == KeyCode.ENTER) {
-            try {
-                double value = Double.parseDouble(field.getText());
-                assignValue.accept(value);
-                label.setText(text + value);
-                field.setText("");
-                // TODO: Add visual angle component
-                // TODO: Add path for ball (visually)
-            } catch (NumberFormatException e) {
-                System.out.println("Invalid input in " + field.getId());
-            }
-        }
-    });
-}
-
-
-    
 
 }
