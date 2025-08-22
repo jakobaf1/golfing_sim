@@ -3,18 +3,23 @@ package com.example;
 import javafx.animation.Animation;
 import javafx.animation.KeyFrame;
 import javafx.animation.Timeline;
+import javafx.scene.Group;
 import javafx.scene.control.Label;
 import javafx.scene.control.TextField;
+import javafx.scene.paint.Color;
 import javafx.scene.shape.Circle;
 import javafx.util.Duration;
 
 public class Controller {
+
     private GolfBall ball;
     private double meterToPixelScale;
+    private Group root;
 
-    public Controller(GolfBall ball, double meterToPixelScale) {
+    public Controller(GolfBall ball, double meterToPixelScale, @SuppressWarnings("exports") Group root) {
         this.ball = ball;
         this.meterToPixelScale = meterToPixelScale;
+        this.root = root;
     }
 
     public void angleInput(TextField angle, Label currentAngle) {
@@ -54,18 +59,29 @@ public class Controller {
 
             Timeline timeline = new Timeline(new KeyFrame(Duration.seconds(deltaTime), e -> {
 
-                ball.update(deltaTime);
-
-                if (ball.y < ball.r + grassHeight/meterToPixelScale) {
-                    ball.y = ball.r + grassHeight/meterToPixelScale;
+                // add tracing lines to see the path of the ball
+                if (ball.v > ball.r) {
+                    Circle tracing = new Circle(ball.x*meterToPixelScale, height - ball.y*meterToPixelScale, ball.r*meterToPixelScale);
+                    tracing.setOpacity(0.2);
+                    tracing.setFill(Color.RED);
+                    tracing.setStroke(Color.RED);
+                    root.getChildren().add(tracing);
                 }
                 
-                if (ball.x > width/meterToPixelScale - ball.r || ball.x < ball.r) {
-                    ball.x = ball.x < ball.r ? ball.r : width/meterToPixelScale - ball.r;
-                }
 
-                ballVisual.setCenterY(height - ball.y*meterToPixelScale);
+                // update ball movement
+                ball.update(deltaTime);
+
+                // if (ball.y < ball.r + grassHeight/meterToPixelScale) {
+                //     ball.y = ball.r + grassHeight/meterToPixelScale;
+                // }
+                
+                // if (ball.x > width/meterToPixelScale - ball.r || ball.x < ball.r) {
+                //     ball.x = ball.x < ball.r ? ball.r : width/meterToPixelScale - ball.r;
+                // }
+
                 ballVisual.setCenterX(ball.x*meterToPixelScale);
+                ballVisual.setCenterY(height - ball.y*meterToPixelScale);                
             }));
             timeline.setCycleCount(Animation.INDEFINITE);
             timeline.play();

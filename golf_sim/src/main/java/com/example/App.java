@@ -79,7 +79,7 @@ public class App extends Application {
         ballVisual.setStroke(Color.BLACK);
 
         // controller
-        controller = new Controller(ball, meterToPixelScale);
+        controller = new Controller(ball, meterToPixelScale, root);
 
         // ball stats
         Label currentAngle = new Label("Angle: 0");

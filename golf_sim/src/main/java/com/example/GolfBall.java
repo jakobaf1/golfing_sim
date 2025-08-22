@@ -24,6 +24,7 @@ public class GolfBall {
     double rho_air = 1.22; // kg/m^3
     double C_d = (0.26 + 0.21)/2; // drag coefficient (approximated and varies)
     double C_l = (0.14 + 0.19)/2; // lift coefficient (approximated and varies)
+    double e = (0.5+0.8)/2; // Coefficient of restitution (elasticity of golf ball)
 
     public GolfBall(double grassHeight) {
         this.v_x = 0;
@@ -38,10 +39,13 @@ public class GolfBall {
 
     public void update(double t) {
 
+        double theta1 = 0;
+        boolean onGround = y <= groundHeight + r;
+
         double F_mu = 0;
         double F_lift = 0;
         
-        if (y <= groundHeight + r) { // ball is grounded
+        if (onGround) { // ball is grounded
             double mu = v <= 0 ? mu_stat : mu_dyn; // if the ball has no velocity, the coefficient should be static.
             // Add friction (grass)
             F_mu = g*m*mu; // friction from grass
@@ -65,13 +69,18 @@ public class GolfBall {
         y += 0.5*a_y*t*t + v_y*t; // 
         v_y += a_y*t;
         
+        // Add bounce if the ball hits the ground
+        if (onGround && v_y < 0) {
+            e = 0.510 - 0.0375*v_y + 0.000903*v_y*v_y;
+            v_y = -e*v_y; // e is the elasticity coefficient.
+        }    
         // Update size of velocity
         v = Math.sqrt(v_x*v_x + v_y*v_y);
         // Update angle of motion
-        theta = Math.atan2(v_y,v_x);
+        theta = Math.atan2(v_y,v_x) + theta1;
 
 
-        // TODO: Add bounce
+
     }
 
     public void setV_ini(double initialVelocity) {
